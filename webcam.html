@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<!-- saved from url=(0046)file:///C:/Users/pujit/Downloads/webcam_2.html -->
+<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+<title>Webcam</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #1a1d24;
+    --accent: #4f8cff;
+    --accent-hover: #3d76e0;
+    --text: #e8eaed;
+    --muted: #8a8f98;
+    --danger: #e5484d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 40px;
+  }
+  h1 {
+    font-size: 1.4rem;
+    font-weight: 600;
+    margin: 0 0 18px;
+    letter-spacing: -0.01em;
+  }
+  .stage {
+    position: relative;
+    width: 100%;
+    max-width: 640px;
+    aspect-ratio: 4 / 3;
+    background: #000;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+    border: 1px solid #2a2e37;
+  }
+  video, canvas.frozen {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  video { transform: scaleX(-1); }
+  canvas.frozen { display: none; }
+  .placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 10px;
+    color: var(--muted);
+    text-align: center;
+    padding: 24px;
+  }
+  .placeholder svg { width: 48px; height: 48px; opacity: 0.6; }
+  .controls {
+    margin-top: 20px;
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  button {
+    appearance: none;
+    border: none;
+    border-radius: 10px;
+    padding: 11px 20px;
+    font-size: 0.95rem;
+    font-weight: 500;
+    cursor: pointer;
+    color: white;
+    background: var(--accent);
+    transition: background 0.15s ease, transform 0.1s ease;
+  }
+  button:hover { background: var(--accent-hover); }
+  button:active { transform: scale(0.97); }
+  button.secondary {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid #2a2e37;
+  }
+  button.secondary:hover { background: #22262f; }
+  button.danger { background: var(--danger); }
+  button.danger:hover { background: #cf3f43; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  select {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid #2a2e37;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 0.9rem;
+  }
+  .status {
+    margin-top: 12px;
+    font-size: 0.85rem;
+    color: var(--muted);
+    min-height: 1.2em;
+    text-align: center;
+  }
+  .status.error { color: var(--danger); }
+  .top-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .filters {
+    margin-top: 20px;
+    width: 100%;
+    max-width: 640px;
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding: 4px 2px 10px;
+  }
+  .filter-chip {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    padding: 5px;
+    border-radius: 12px;
+    border: 2px solid transparent;
+  }
+  .filter-chip.active {
+    border-color: var(--accent);
+    background: rgba(79,140,255,0.1);
+  }
+  .filter-chip .thumb {
+    width: 52px;
+    height: 52px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #3a3f4b, #1c1f26);
+    background-size: cover;
+    background-position: center;
+  }
+  .filter-chip span {
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+  .filter-chip.active span { color: var(--text); }
+  .shots {
+    margin-top: 28px;
+    width: 100%;
+    max-width: 640px;
+  }
+  .shots h2 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin: 0 0 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .shots-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 10px;
+  }
+  .shot {
+    position: relative;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid #2a2e37;
+  }
+  .shot img { display: block; width: 100%; height: 90px; object-fit: cover; }
+  .shot a.dl {
+    position: absolute;
+    bottom: 4px;
+    right: 4px;
+    background: rgba(0,0,0,0.6);
+    color: white;
+    border-radius: 6px;
+    padding: 3px 7px;
+    font-size: 0.7rem;
+    text-decoration: none;
+  }
+</style>
+</head>
+<body>
+
+<h1>📷 Webcam</h1>
+
+<div class="top-row">
+  <select id="cameraSelect" style="display:none;"></select>
+</div>
+
+<div class="stage" id="stage">
+  <div class="placeholder" id="placeholder">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <rect x="2" y="6" width="14" height="12" rx="2"></rect>
+      <path d="M16 10l6-3v10l-6-3"></path>
+    </svg>
+    <div>Camera is off</div>
+  </div>
+  <video id="video" autoplay="" playsinline="" muted=""></video>
+  <canvas id="frozenCanvas" class="frozen"></canvas>
+</div>
+
+<div class="controls">
+  <button id="startBtn">Start Camera</button>
+  <button id="captureBtn" class="secondary" disabled="">Take Photo</button>
+  <button id="switchBtn" class="secondary" disabled="">Flip Camera</button>
+  <button id="stopBtn" class="danger" disabled="">Stop</button>
+</div>
+
+<div class="status" id="status">Click "Start Camera" to begin.</div>
+
+<div class="filters" id="filterBar">
+    <div class="filter-chip active" data-id="none">
+      <div class="thumb" style="filter:none"></div>
+      <span>Normal</span>
+    </div>
+  
+    <div class="filter-chip " data-id="bw">
+      <div class="thumb" style="filter:grayscale(1)"></div>
+      <span>B&amp;W</span>
+    </div>
+  
+    <div class="filter-chip " data-id="sepia">
+      <div class="thumb" style="filter:sepia(0.8)"></div>
+      <span>Sepia</span>
+    </div>
+  
+    <div class="filter-chip " data-id="vivid">
+      <div class="thumb" style="filter:saturate(1.8) contrast(1.15)"></div>
+      <span>Vivid</span>
+    </div>
+  
+    <div class="filter-chip " data-id="cool">
+      <div class="thumb" style="filter:saturate(1.2) hue-rotate(180deg)"></div>
+      <span>Cool</span>
+    </div>
+  
+    <div class="filter-chip " data-id="warm">
+      <div class="thumb" style="filter:sepia(0.35) saturate(1.4) hue-rotate(-15deg)"></div>
+      <span>Warm</span>
+    </div>
+  
+    <div class="filter-chip " data-id="invert">
+      <div class="thumb" style="filter:invert(1)"></div>
+      <span>Invert</span>
+    </div>
+  
+    <div class="filter-chip " data-id="noir">
+      <div class="thumb" style="filter:grayscale(1) contrast(1.4) brightness(0.9)"></div>
+      <span>Noir</span>
+    </div>
+  
+    <div class="filter-chip " data-id="soft">
+      <div class="thumb" style="filter:blur(1px) brightness(1.1) saturate(1.1)"></div>
+      <span>Soft</span>
+    </div>
+  
+    <div class="filter-chip " data-id="fade">
+      <div class="thumb" style="filter:contrast(0.85) brightness(1.1) saturate(0.7)"></div>
+      <span>Fade</span>
+    </div>
+  </div>
+
+<div class="shots" id="shotsSection" style="display:none;">
+  <h2>Captured Photos</h2>
+  <div class="shots-grid" id="shotsGrid"></div>
+</div>
+
+<canvas id="captureCanvas" style="display:none;"></canvas>
+
+<script>
+const video = document.getElementById('video');
+const placeholder = document.getElementById('placeholder');
+const startBtn = document.getElementById('startBtn');
+const stopBtn = document.getElementById('stopBtn');
+const captureBtn = document.getElementById('captureBtn');
+const switchBtn = document.getElementById('switchBtn');
+const statusEl = document.getElementById('status');
+const cameraSelect = document.getElementById('cameraSelect');
+const shotsSection = document.getElementById('shotsSection');
+const shotsGrid = document.getElementById('shotsGrid');
+const captureCanvas = document.getElementById('captureCanvas');
+
+let currentStream = null;
+let devices = [];
+let shotCount = 0;
+let activeFilter = 'none';
+
+const FILTERS = [
+  { id: 'none',      label: 'Normal',    css: 'none' },
+  { id: 'bw',        label: 'B&W',       css: 'grayscale(1)' },
+  { id: 'sepia',     label: 'Sepia',     css: 'sepia(0.8)' },
+  { id: 'vivid',     label: 'Vivid',     css: 'saturate(1.8) contrast(1.15)' },
+  { id: 'cool',      label: 'Cool',      css: 'saturate(1.2) hue-rotate(180deg)' },
+  { id: 'warm',      label: 'Warm',      css: 'sepia(0.35) saturate(1.4) hue-rotate(-15deg)' },
+  { id: 'invert',    label: 'Invert',    css: 'invert(1)' },
+  { id: 'noir',      label: 'Noir',      css: 'grayscale(1) contrast(1.4) brightness(0.9)' },
+  { id: 'soft',      label: 'Soft',      css: 'blur(1px) brightness(1.1) saturate(1.1)' },
+  { id: 'fade',      label: 'Fade',      css: 'contrast(0.85) brightness(1.1) saturate(0.7)' },
+];
+
+function renderFilterBar() {
+  const bar = document.getElementById('filterBar');
+  bar.innerHTML = FILTERS.map(f => `
+    <div class="filter-chip ${f.id === activeFilter ? 'active' : ''}" data-id="${f.id}">
+      <div class="thumb" style="filter:${f.css}"></div>
+      <span>${f.label}</span>
+    </div>
+  `).join('');
+  bar.querySelectorAll('.filter-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      activeFilter = chip.dataset.id;
+      applyFilter();
+      renderFilterBar();
+    });
+  });
+}
+
+function applyFilter() {
+  const f = FILTERS.find(f => f.id === activeFilter) || FILTERS[0];
+  video.style.filter = f.css;
+}
+
+function currentFilterCss() {
+  return (FILTERS.find(f => f.id === activeFilter) || FILTERS[0]).css;
+}
+
+function setStatus(msg, isError = false) {
+  statusEl.textContent = msg;
+  statusEl.className = 'status' + (isError ? ' error' : '');
+}
+
+async function listCameras() {
+  try {
+    const all = await navigator.mediaDevices.enumerateDevices();
+    devices = all.filter(d => d.kind === 'videoinput');
+    if (devices.length > 1) {
+      cameraSelect.innerHTML = devices.map((d, i) =>
+        `<option value="${d.deviceId}">${d.label || 'Camera ' + (i + 1)}</option>`
+      ).join('');
+      cameraSelect.style.display = 'inline-block';
+      switchBtn.disabled = false;
+    }
+  } catch (e) { /* ignore enumeration errors */ }
+}
+
+async function startCamera(deviceId) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    setStatus('Your browser does not support camera access.', true);
+    return;
+  }
+  setStatus('Requesting camera permission...');
+  try {
+    const constraints = {
+      video: deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'user' },
+      audio: false
+    };
+    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+    stopStream();
+    currentStream = stream;
+    video.srcObject = stream;
+    placeholder.style.display = 'none';
+    video.style.display = 'block';
+    captureBtn.disabled = false;
+    stopBtn.disabled = false;
+    startBtn.textContent = 'Restart Camera';
+    setStatus('Camera live.');
+    await listCameras();
+  } catch (err) {
+    let msg = 'Could not access camera.';
+    if (err.name === 'NotAllowedError') msg = 'Camera permission was denied. Allow camera access and try again.';
+    else if (err.name === 'NotFoundError') msg = 'No camera was found on this device.';
+    else if (err.name === 'NotReadableError') msg = 'Camera is already in use by another application.';
+    setStatus(msg, true);
+  }
+}
+
+function stopStream() {
+  if (currentStream) {
+    currentStream.getTracks().forEach(t => t.stop());
+    currentStream = null;
+  }
+}
+
+function stopCamera() {
+  stopStream();
+  video.srcObject = null;
+  video.style.display = 'none';
+  placeholder.style.display = 'flex';
+  captureBtn.disabled = true;
+  stopBtn.disabled = true;
+  startBtn.textContent = 'Start Camera';
+  setStatus('Camera stopped.');
+}
+
+function capturePhoto() {
+  if (!currentStream) return;
+  const w = video.videoWidth;
+  const h = video.videoHeight;
+  captureCanvas.width = w;
+  captureCanvas.height = h;
+  const ctx = captureCanvas.getContext('2d');
+  // mirror to match preview
+  ctx.translate(w, 0);
+  ctx.scale(-1, 1);
+  ctx.filter = currentFilterCss();
+  ctx.drawImage(video, 0, 0, w, h);
+  const dataUrl = captureCanvas.toDataURL('image/png');
+  addShot(dataUrl);
+}
+
+function addShot(dataUrl) {
+  shotCount++;
+  shotsSection.style.display = 'block';
+  const div = document.createElement('div');
+  div.className = 'shot';
+  div.innerHTML = `<img src="${dataUrl}" alt="Captured photo ${shotCount}">
+    <a class="dl" href="${dataUrl}" download="webcam-photo-${shotCount}.png">Save</a>`;
+  shotsGrid.prepend(div);
+  setStatus(`Photo ${shotCount} captured.`);
+}
+
+startBtn.addEventListener('click', () => startCamera(cameraSelect.value || undefined));
+stopBtn.addEventListener('click', stopCamera);
+captureBtn.addEventListener('click', capturePhoto);
+switchBtn.addEventListener('click', () => {
+  const currentId = currentStream?.getVideoTracks()[0]?.getSettings()?.deviceId;
+  const idx = devices.findIndex(d => d.deviceId === currentId);
+  const next = devices[(idx + 1) % devices.length];
+  if (next) {
+    cameraSelect.value = next.deviceId;
+    startCamera(next.deviceId);
+  }
+});
+cameraSelect.addEventListener('change', () => startCamera(cameraSelect.value));
+
+window.addEventListener('beforeunload', stopStream);
+renderFilterBar();
+</script>
+
+
+
+</body></html>
